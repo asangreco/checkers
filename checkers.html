@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Checkers</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    font-family: 'Georgia', 'Times New Roman', serif;
+    color: #D4A96A;
+    background: linear-gradient(135deg, #2c1810 0%, #4a2c1a 100%);
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #app {
+    position: relative;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ----- Volume button (fixed, all screens) ----- */
+  #volBtn {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 100;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.4);
+    border: 2px solid #8B5E3C;
+    color: #D4A96A;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+  }
+  #volBtn:hover { background: rgba(0,0,0,0.6); }
+
+  #volPanel {
+    position: fixed;
+    top: 66px;
+    right: 14px;
+    z-index: 100;
+    background: rgba(0,0,0,0.6);
+    border: 2px solid #8B5E3C;
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 180px;
+  }
+  #volPanel.show { display: flex; }
+  #volPanel label { font-size: 13px; color: #D4A96A; }
+  #volSlider {
+    width: 100%;
+    accent-color: #D4A96A;
+  }
+  #muteBtn {
+    padding: 6px 10px;
+    background: rgba(212,169,106,0.15);
+    color: #D4A96A;
+    border: 1px solid #8B5E3C;
+    border-radius: 5px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+  }
+  #muteBtn:hover { background: rgba(212,169,106,0.25); }
+  #muteBtn.muted { background: #5C3317; }
+
+  /* ----- Buttons ----- */
+  .btn {
+    padding: 12px 22px;
+    background: linear-gradient(180deg, #8B5E3C 0%, #5C3317 100%);
+    color: #F5E4C5;
+    border: 2px solid #8B5E3C;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 16px;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    transition: transform 0.08s, filter 0.15s;
+    letter-spacing: 0.5px;
+  }
+  .btn:hover { filter: brightness(1.15); }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary {
+    background: linear-gradient(180deg, #D4A96A 0%, #8B5E3C 100%);
+    color: #2c1810;
+    font-weight: bold;
+  }
+  .btn.small { padding: 8px 14px; font-size: 14px; }
+
+  /* ----- Startup menu ----- */
+  #menu {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 30px;
+  }
+  #menu h1 {
+    font-size: 84px;
+    color: #D4A96A;
+    letter-spacing: 8px;
+    text-shadow:
+      2px 2px 0 #5C3317,
+      4px 4px 0 #3a2010,
+      6px 6px 10px rgba(0,0,0,0.6);
+    font-family: 'Georgia', serif;
+    font-weight: bold;
+  }
+  .diff-group {
+    display: flex;
+    gap: 10px;
+    background: rgba(0,0,0,0.25);
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #5C3317;
+  }
+  .diff-btn {
+    padding: 10px 22px;
+    background: transparent;
+    color: #D4A96A;
+    border: 2px solid #8B5E3C;
+    border-radius: 5px;
+    font-family: inherit;
+    font-size: 15px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .diff-btn:hover { background: rgba(212,169,106,0.15); }
+  .diff-btn.active {
+    background: #D4A96A;
+    color: #2c1810;
+    font-weight: bold;
+  }
+  .menu-buttons {
+    display: flex;
+    gap: 16px;
+  }
+
+  /* ----- Thanks screen ----- */
+  #thanks {
+    text-align: center;
+    display: none;
+    flex-direction: column;
+    gap: 24px;
+    align-items: center;
+  }
+  #thanks h2 {
+    font-size: 48px;
+    color: #D4A96A;
+    text-shadow: 2px 2px 0 #5C3317, 4px 4px 10px rgba(0,0,0,0.6);
+  }
+  #thanks p { font-size: 18px; color: #D4A96A; }
+
+  /* ----- Game screen ----- */
+  #game {
+    display: none;
+    flex-direction: column;
+    width: 100%;
+    height: 100vh;
+    padding: 10px;
+  }
+  #topBar {
+    background: rgba(0,0,0,0.25);
+    padding: 10px 24px;
+    border-radius: 6px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 30px;
+    margin-bottom: 10px;
+    font-size: 16px;
+    border: 1px solid #5C3317;
+  }
+  #topBar .sep { color: #8B5E3C; }
+  #topBar .stat { color: #D4A96A; font-weight: bold; }
+
+  #middle {
+    flex: 1;
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    align-items: center;
+    min-height: 0;
+  }
+
+  .side-panel {
+    background: rgba(0,0,0,0.25);
+    padding: 18px 14px;
+    border-radius: 8px;
+    border: 1px solid #5C3317;
+    color: #D4A96A;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    min-width: 130px;
+  }
+  .side-panel h3 {
+    font-size: 18px;
+    letter-spacing: 2px;
+    color: #D4A96A;
+  }
+  .side-piece {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    box-shadow: inset -4px -6px 8px rgba(0,0,0,0.4), 0 2px 4px rgba(0,0,0,0.5);
+    border: 2px solid rgba(0,0,0,0.3);
+  }
+  .side-piece.cpu { background: radial-gradient(circle at 35% 35%, #c43820, #991F00 70%); }
+  .side-piece.player { background: radial-gradient(circle at 35% 35%, #e2d04a, #C2B529 70%); }
+  .piece-count {
+    font-size: 28px;
+    font-weight: bold;
+    color: #F5E4C5;
+  }
+  .diff-label {
+    font-size: 13px;
+    color: #8B5E3C;
+    margin-top: 4px;
+  }
+
+  #boardWrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #board {
+    --sq: min(9vh, 9vw, 78px);
+    width: calc(var(--sq) * 8);
+    height: calc(var(--sq) * 8);
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(8, 1fr);
+    border: 6px solid #8B5E3C;
+    box-shadow: 0 0 30px rgba(0,0,0,0.7), inset 0 0 0 2px #5C3317;
+    border-radius: 4px;
+  }
+
+  .sq {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: default;
+  }
+  .sq.light { background: #D4A96A; }
+  .sq.dark { background: #5C3317; cursor: pointer; }
+  .sq.valid::after {
+    content: '';
+    position: absolute;
+    width: 30%;
+    height: 30%;
+    border-radius: 50%;
+    background: rgba(255, 255, 0, 0.45);
+    box-shadow: 0 0 12px rgba(255, 255, 100, 0.7);
+    pointer-events: none;
+  }
+  .sq.lastmove {
+    box-shadow: inset 0 0 0 3px rgba(255,255,150,0.5);
+  }
+
+  .piece {
+    width: 78%;
+    height: 78%;
+    border-radius: 50%;
+    position: relative;
+    box-shadow: inset -4px -6px 10px rgba(0,0,0,0.4), 0 3px 6px rgba(0,0,0,0.5);
+    border: 2px solid rgba(0,0,0,0.35);
+    transition: transform 150ms ease-in-out, opacity 150ms ease-in-out;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .piece.player { background: radial-gradient(circle at 35% 32%, #e2d04a, #C2B529 70%); }
+  .piece.cpu { background: radial-gradient(circle at 35% 32%, #c43820, #991F00 70%); }
+
+  .piece.king::before, .piece.king::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.85);
+    pointer-events: none;
+  }
+  .piece.king::before {
+    width: 60%;
+    height: 60%;
+    top: 20%;
+    left: 20%;
+  }
+  .piece.king::after {
+    width: 38%;
+    height: 38%;
+    top: 31%;
+    left: 31%;
+    border-color: rgba(255,255,255,0.6);
+  }
+
+  .piece.selected {
+    box-shadow: 0 0 0 4px rgba(255,255,255,0.85), inset -4px -6px 10px rgba(0,0,0,0.4), 0 0 18px rgba(255,255,200,0.7);
+  }
+
+  .piece.fading {
+    opacity: 0;
+  }
+
+  .piece.crowning {
+    animation: crown-pulse 600ms ease-out;
+  }
+
+  @keyframes crown-pulse {
+    0%   { box-shadow: 0 0 0 0   rgba(255,215,0,0.9), inset -4px -6px 10px rgba(0,0,0,0.4); transform: scale(1); }
+    40%  { box-shadow: 0 0 30px 12px rgba(255,215,0,0.9), inset -4px -6px 10px rgba(0,0,0,0.4); transform: scale(1.25); }
+    100% { box-shadow: 0 0 0 0 rgba(255,215,0,0), inset -4px -6px 10px rgba(0,0,0,0.4); transform: scale(1); }
+  }
+
+  #bottomBar {
+    background: rgba(0,0,0,0.25);
+    padding: 12px;
+    border-radius: 6px;
+    text-align: center;
+    margin-top: 10px;
+    font-size: 18px;
+    letter-spacing: 2px;
+    color: #D4A96A;
+    border: 1px solid #5C3317;
+    font-weight: bold;
+  }
+
+  /* ----- End-game overlay ----- */
+  #endOverlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.78);
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 50;
+    padding: 20px;
+  }
+  #endOverlay.show { display: flex; }
+  .end-card {
+    background: linear-gradient(180deg, #3a2010 0%, #2c1810 100%);
+    border: 2px solid #8B5E3C;
+    padding: 36px 48px;
+    border-radius: 12px;
+    text-align: center;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.8);
+    max-width: 90vw;
+  }
+  .end-card h2 {
+    font-size: 44px;
+    color: #D4A96A;
+    margin-bottom: 18px;
+    letter-spacing: 4px;
+    text-shadow: 2px 2px 0 #5C3317, 4px 4px 8px rgba(0,0,0,0.6);
+  }
+  .end-stats {
+    margin: 14px 0 24px;
+    color: #D4A96A;
+    font-size: 16px;
+    line-height: 1.8;
+  }
+  .end-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+  }
+  #recordPanel {
+    display: none;
+    margin-top: 18px;
+    padding: 14px;
+    background: rgba(0,0,0,0.4);
+    border: 1px solid #5C3317;
+    border-radius: 6px;
+    color: #D4A96A;
+  }
+  #recordPanel.show { display: block; }
+  #recordPanel .row { display:flex; justify-content: space-between; gap: 30px; font-size: 16px; padding: 4px 0; }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<button id="volBtn" title="Volume">🔊</button>
+<div id="volPanel">
+  <label>Volume: <span id="volPct">50</span>%</label>
+  <input type="range" id="volSlider" min="0" max="100" value="50">
+  <button id="muteBtn">Mute</button>
+</div>
+
+<div id="app">
+
+  <!-- ===== Startup Menu ===== -->
+  <div id="menu">
+    <h1>CHECKERS</h1>
+    <div>
+      <div style="margin-bottom:10px; font-size:14px; color:#8B5E3C; letter-spacing:2px;">DIFFICULTY</div>
+      <div class="diff-group" id="diffGroup">
+        <button class="diff-btn" data-diff="easy">Easy</button>
+        <button class="diff-btn active" data-diff="medium">Medium</button>
+        <button class="diff-btn" data-diff="hard">Hard</button>
+      </div>
+    </div>
+    <div class="menu-buttons">
+      <button class="btn primary" id="startBtn">Start Game</button>
+      <button class="btn" id="exitBtn">Exit</button>
+    </div>
+  </div>
+
+  <!-- ===== Thanks Screen ===== -->
+  <div id="thanks">
+    <h2>Thanks for playing!</h2>
+    <p>Hope you enjoyed your time at the checkerboard.</p>
+    <button class="btn primary" id="thanksBack">Back to Menu</button>
+  </div>
+
+  <!-- ===== Game Screen ===== -->
+  <div id="game">
+    <div id="topBar">
+      <span>Wins: <span class="stat" id="winsCount">0</span></span>
+      <span class="sep">|</span>
+      <span>Losses: <span class="stat" id="lossesCount">0</span></span>
+    </div>
+    <div id="middle">
+      <div class="side-panel">
+        <h3>CPU</h3>
+        <div class="side-piece cpu"></div>
+        <div class="piece-count" id="cpuCount">12</div>
+        <div class="diff-label" id="diffLabel">Medium</div>
+      </div>
+      <div id="boardWrap">
+        <div id="board"></div>
+      </div>
+      <div class="side-panel">
+        <h3>YOU</h3>
+        <div class="side-piece player"></div>
+        <div class="piece-count" id="playerCount">12</div>
+        <div class="diff-label">&nbsp;</div>
+      </div>
+    </div>
+    <div id="bottomBar">YOUR TURN</div>
+  </div>
+
+  <!-- ===== End-game Overlay ===== -->
+  <div id="endOverlay">
+    <div class="end-card">
+      <h2 id="endTitle">You Win!</h2>
+      <div class="end-stats" id="endStats"></div>
+      <div class="end-buttons">
+        <button class="btn primary" id="playAgainBtn">Play Again</button>
+        <button class="btn" id="switchDiffBtn">Switch Difficulty</button>
+        <button class="btn" id="viewRecordBtn">View Record</button>
+        <button class="btn" id="endExitBtn">Exit</button>
+      </div>
+      <div id="recordPanel">
+        <div class="row"><span>Wins</span><span id="recWins">0</span></div>
+        <div class="row"><span>Losses</span><span id="recLosses">0</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   SOUND ENGINE (Web Audio API, fully synthesized)
+   ===================================================================== */
+const Sound = (() => {
+  let ctx = null;
+  let masterGain = null;
+  let volume = 0.5;
+  let muted = false;
+
+  function ensure() {
+    if (ctx) return;
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      masterGain = ctx.createGain();
+      masterGain.gain.value = muted ? 0 : volume;
+      masterGain.connect(ctx.destination);
+    } catch (e) {
+      console.warn('AudioContext unavailable', e);
+    }
+  }
+
+  function setVolume(v) {
+    volume = Math.max(0, Math.min(1, v));
+    if (masterGain) masterGain.gain.value = muted ? 0 : volume;
+  }
+  function setMuted(m) {
+    muted = m;
+    if (masterGain) masterGain.gain.value = muted ? 0 : volume;
+  }
+  function getVolume() { return volume; }
+  function isMuted() { return muted; }
+
+  function move() {
+    ensure();
+    if (!ctx) return;
+    // Soft wooden clack: short noise burst, lowpass
+    const dur = 0.10;
+    const bufSize = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      const t = i / bufSize;
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-6 * t);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 400;
+    const g = ctx.createGain();
+    g.gain.value = 0.7;
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(masterGain);
+    src.start();
+    src.stop(ctx.currentTime + dur);
+  }
+
+  function capture() {
+    ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(80, now + 0.12);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.6, now + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.22);
+  }
+
+  function kingPromote() {
+    ensure();
+    if (!ctx) return;
+    const notes = [392, 523, 659, 784]; // G4 C5 E5 G5
+    const now = ctx.currentTime;
+    notes.forEach((freq, i) => {
+      const start = now + i * 0.10;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(0.4, start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.25);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(start);
+      osc.stop(start + 0.3);
+    });
+  }
+
+  function yourTurn() {
+    ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 330;
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.25, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.27);
+  }
+
+  function win() {
+    ensure();
+    if (!ctx) return;
+    const chord = [523, 659, 784, 1047]; // C5 E5 G5 C6
+    const now = ctx.currentTime;
+    chord.forEach((freq, i) => {
+      const start = now + i * 0.08;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(0.35, start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.5);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(start);
+      osc.stop(start + 0.55);
+    });
+  }
+
+  function lose() {
+    ensure();
+    if (!ctx) return;
+    const seq = [392, 349, 311, 262]; // G4 F4 Eb4 C4 descending
+    const now = ctx.currentTime;
+    seq.forEach((freq, i) => {
+      const start = now + i * 0.13;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(0.3, start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.3);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(start);
+      osc.stop(start + 0.32);
+    });
+  }
+
+  return { move, capture, kingPromote, yourTurn, win, lose, setVolume, setMuted, getVolume, isMuted, ensure };
+})();
+
+/* =====================================================================
+   GAME STATE
+   ===================================================================== */
+const state = {
+  board: null,          // 8x8: null | { color, isKing }
+  turn: 'player',       // 'player' | 'cpu'
+  selected: null,       // { row, col }
+  validMoves: [],       // [{ from:{r,c}, to:{r,c}, captures:[{r,c}] }]
+  jumpInProgress: null, // { row, col } - piece that must continue jumping
+  difficulty: 'medium',
+  movesPlayed: 0,
+  playerCaptures: 0,
+  cpuCaptures: 0,
+  animating: false,
+  fastMode: false,      // set when user clicks during animation
+  gameOver: false,
+};
+
+const DIRS_PLAYER = [[-1,-1],[-1,1]];   // up-left, up-right
+const DIRS_CPU    = [[ 1,-1],[ 1, 1]];  // down-left, down-right
+const DIRS_KING   = [[-1,-1],[-1,1],[1,-1],[1,1]];
+
+function initialBoard() {
+  const b = Array.from({length: 8}, () => Array(8).fill(null));
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 8; c++) {
+      if ((r + c) % 2 === 1) b[r][c] = { color: 'cpu', isKing: false };
+    }
+  }
+  for (let r = 5; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      if ((r + c) % 2 === 1) b[r][c] = { color: 'player', isKing: false };
+    }
+  }
+  return b;
+}
+
+function cloneBoard(b) {
+  const nb = Array.from({length: 8}, () => Array(8).fill(null));
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      if (b[r][c]) nb[r][c] = { color: b[r][c].color, isKing: b[r][c].isKing };
+    }
+  }
+  return nb;
+}
+
+function inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+
+function dirsFor(piece) {
+  if (piece.isKing) return DIRS_KING;
+  return piece.color === 'player' ? DIRS_PLAYER : DIRS_CPU;
+}
+
+/* Return all legal jump moves for a single piece at (r,c). Each move is
+   { from, to, captures: [{r,c}] } representing a single hop (not chained). */
+function getJumpsForPiece(board, r, c) {
+  const p = board[r][c];
+  if (!p) return [];
+  const jumps = [];
+  for (const [dr, dc] of dirsFor(p)) {
+    const mr = r + dr, mc = c + dc;
+    const lr = r + 2*dr, lc = c + 2*dc;
+    if (!inBounds(lr, lc)) continue;
+    if (board[lr][lc] !== null) continue;
+    const mid = board[mr][mc];
+    if (!mid) continue;
+    if (mid.color === p.color) continue;
+    jumps.push({
+      from: { r, c },
+      to: { r: lr, c: lc },
+      captures: [{ r: mr, c: mc }]
+    });
+  }
+  return jumps;
+}
+
+function getSimpleMovesForPiece(board, r, c) {
+  const p = board[r][c];
+  if (!p) return [];
+  const moves = [];
+  for (const [dr, dc] of dirsFor(p)) {
+    const nr = r + dr, nc = c + dc;
+    if (!inBounds(nr, nc)) continue;
+    if (board[nr][nc] !== null) continue;
+    moves.push({ from: { r, c }, to: { r: nr, c: nc }, captures: [] });
+  }
+  return moves;
+}
+
+/* Get all legal moves for a side, enforcing the forced-jump rule. */
+function getAllLegalMoves(board, color) {
+  const jumps = [];
+  const simple = [];
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = board[r][c];
+      if (!p || p.color !== color) continue;
+      const pj = getJumpsForPiece(board, r, c);
+      if (pj.length) jumps.push(...pj);
+      else simple.push(...getSimpleMovesForPiece(board, r, c));
+    }
+  }
+  if (jumps.length > 0) return jumps;
+  return simple;
+}
+
+/* Apply a single hop to a board. Returns { promoted: bool, captured: bool }. */
+function applyMove(board, mv) {
+  const piece = board[mv.from.r][mv.from.c];
+  board[mv.from.r][mv.from.c] = null;
+  let captured = false;
+  for (const cap of mv.captures) {
+    if (board[cap.r][cap.c]) {
+      board[cap.r][cap.c] = null;
+      captured = true;
+    }
+  }
+  let promoted = false;
+  if (!piece.isKing) {
+    if (piece.color === 'player' && mv.to.r === 0) { piece.isKing = true; promoted = true; }
+    if (piece.color === 'cpu'    && mv.to.r === 7) { piece.isKing = true; promoted = true; }
+  }
+  board[mv.to.r][mv.to.c] = piece;
+  return { promoted, captured };
+}
+
+function countPieces(board) {
+  let player = 0, cpu = 0;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = board[r][c];
+      if (!p) continue;
+      if (p.color === 'player') player++;
+      else cpu++;
+    }
+  }
+  return { player, cpu };
+}
+
+/* =====================================================================
+   AI — Minimax, Alpha-Beta
+   ===================================================================== */
+
+function evaluateBoard(board) {
+  // From CPU's perspective: positive = good for CPU.
+  let score = 0;
+  let pPieces = 0, cPieces = 0;
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = board[r][c];
+      if (!p) continue;
+      const base = p.isKing ? 2 : 1;
+      let bonus = 0;
+      if (r >= 2 && r <= 5 && c >= 2 && c <= 5) bonus += 0.15;
+      // back row defense
+      if (p.color === 'cpu' && r === 0) bonus += 0.2;
+      if (p.color === 'player' && r === 7) bonus += 0.2;
+      if (p.color === 'cpu') { score += base + bonus; cPieces++; }
+      else { score -= base + bonus; pPieces++; }
+    }
+  }
+  if (pPieces === 0) score += 1000;
+  if (cPieces === 0) score -= 1000;
+  return score;
+}
+
+/* Get full chained jump sequences for a piece, used for AI move enumeration.
+   Returns list of sequences. Each sequence = [{ to:{r,c}, captures:[...] }, ...] */
+function getJumpSequences(board, r, c) {
+  const p = board[r][c];
+  if (!p) return [];
+  const results = [];
+
+  function recurse(b, r, c, pathHops, allCaptured) {
+    const jumps = getJumpsForPiece(b, r, c);
+    // Filter out jumps that would re-capture
+    let extended = false;
+    for (const j of jumps) {
+      const capKey = j.captures[0].r * 10 + j.captures[0].c;
+      if (allCaptured.has(capKey)) continue;
+      // simulate
+      const nb = cloneBoard(b);
+      const piece = nb[r][c];
+      const wasKing = piece.isKing;
+      const res = applyMove(nb, j);
+      const newHops = pathHops.concat([{
+        to: j.to,
+        captures: j.captures.slice(),
+        promoted: res.promoted
+      }]);
+      const newSet = new Set(allCaptured);
+      newSet.add(capKey);
+      // If promoted mid-jump, sequence ends (per spec)
+      if (res.promoted && !wasKing) {
+        results.push(newHops);
+        extended = true;
+        continue;
+      }
+      extended = true;
+      // recurse from new position
+      const before = results.length;
+      recurse(nb, j.to.r, j.to.c, newHops, newSet);
+      if (results.length === before) {
+        results.push(newHops);
+      }
+    }
+    if (!extended && pathHops.length > 0) {
+      results.push(pathHops);
+    }
+  }
+
+  recurse(board, r, c, [], new Set());
+  // Deduplicate trivially identical sequences by stringifying
+  const seen = new Set();
+  const out = [];
+  for (const s of results) {
+    const k = JSON.stringify(s);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(s);
+  }
+  return out;
+}
+
+/* Enumerate all legal "full" moves for a color.
+   A full move is a single simple move OR a complete chained-jump sequence.
+   Returns list of { from, hops: [{to, captures, promoted}] }. */
+function getFullMoves(board, color) {
+  const jumpSeqs = [];
+  const simpleMoves = [];
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = board[r][c];
+      if (!p || p.color !== color) continue;
+      const seqs = getJumpSequences(board, r, c);
+      if (seqs.length > 0) {
+        for (const s of seqs) {
+          if (s.length > 0) jumpSeqs.push({ from: { r, c }, hops: s });
+        }
+      } else {
+        const sm = getSimpleMovesForPiece(board, r, c);
+        for (const m of sm) {
+          simpleMoves.push({
+            from: { r, c },
+            hops: [{ to: m.to, captures: [], promoted: false }]
+          });
+        }
+      }
+    }
+  }
+  if (jumpSeqs.length > 0) return jumpSeqs;
+  return simpleMoves;
+}
+
+function applyFullMove(board, full) {
+  let r = full.from.r, c = full.from.c;
+  for (const hop of full.hops) {
+    const mv = { from: { r, c }, to: hop.to, captures: hop.captures };
+    applyMove(board, mv);
+    r = hop.to.r; c = hop.to.c;
+  }
+}
+
+function minimax(board, depth, isMaximizing, alpha, beta, useAB) {
+  if (depth === 0) return { score: evaluateBoard(board), move: null };
+  const color = isMaximizing ? 'cpu' : 'player';
+  const moves = getFullMoves(board, color);
+  if (moves.length === 0) {
+    // No moves: side to move loses
+    return { score: isMaximizing ? -10000 : 10000, move: null };
+  }
+  let bestMove = null;
+  if (isMaximizing) {
+    let bestScore = -Infinity;
+    for (const m of moves) {
+      const nb = cloneBoard(board);
+      applyFullMove(nb, m);
+      const r = minimax(nb, depth - 1, false, alpha, beta, useAB);
+      if (r.score > bestScore) { bestScore = r.score; bestMove = m; }
+      if (useAB) {
+        alpha = Math.max(alpha, bestScore);
+        if (beta <= alpha) break;
+      }
+    }
+    return { score: bestScore, move: bestMove };
+  } else {
+    let bestScore = Infinity;
+    for (const m of moves) {
+      const nb = cloneBoard(board);
+      applyFullMove(nb, m);
+      const r = minimax(nb, depth - 1, true, alpha, beta, useAB);
+      if (r.score < bestScore) { bestScore = r.score; bestMove = m; }
+      if (useAB) {
+        beta = Math.min(beta, bestScore);
+        if (beta <= alpha) break;
+      }
+    }
+    return { score: bestScore, move: bestMove };
+  }
+}
+
+function pickCpuMove() {
+  const moves = getFullMoves(state.board, 'cpu');
+  if (moves.length === 0) return null;
+  if (state.difficulty === 'easy') {
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+  if (state.difficulty === 'medium') {
+    const res = minimax(state.board, 4, true, -Infinity, Infinity, false);
+    return res.move || moves[0];
+  }
+  // hard: depth 8 with alpha-beta, 15% chance to pick 2nd best
+  // Score each top-level move
+  let best = null, second = null;
+  let bestScore = -Infinity, secondScore = -Infinity;
+  for (const m of moves) {
+    const nb = cloneBoard(state.board);
+    applyFullMove(nb, m);
+    const r = minimax(nb, 7, false, -Infinity, Infinity, true);
+    if (r.score > bestScore) {
+      secondScore = bestScore; second = best;
+      bestScore = r.score; best = m;
+    } else if (r.score > secondScore) {
+      secondScore = r.score; second = m;
+    }
+  }
+  if (second && Math.random() < 0.15) return second;
+  return best;
+}
+
+/* =====================================================================
+   DOM / RENDERING
+   ===================================================================== */
+const boardEl = document.getElementById('board');
+const winsCountEl = document.getElementById('winsCount');
+const lossesCountEl = document.getElementById('lossesCount');
+const cpuCountEl = document.getElementById('cpuCount');
+const playerCountEl = document.getElementById('playerCount');
+const bottomBarEl = document.getElementById('bottomBar');
+const diffLabelEl = document.getElementById('diffLabel');
+const menuEl = document.getElementById('menu');
+const thanksEl = document.getElementById('thanks');
+const gameEl = document.getElementById('game');
+const endOverlayEl = document.getElementById('endOverlay');
+
+let record = loadRecord();
+
+function loadRecord() {
+  try {
+    const raw = localStorage.getItem('checkers-record');
+    if (raw) {
+      const obj = JSON.parse(raw);
+      return { wins: obj.wins | 0, losses: obj.losses | 0 };
+    }
+  } catch (e) {}
+  return { wins: 0, losses: 0 };
+}
+function saveRecord() {
+  try { localStorage.setItem('checkers-record', JSON.stringify(record)); }
+  catch (e) {}
+}
+
+function renderRecord() {
+  winsCountEl.textContent = record.wins;
+  lossesCountEl.textContent = record.losses;
+}
+
+function renderBoard() {
+  boardEl.innerHTML = '';
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const sq = document.createElement('div');
+      const dark = (r + c) % 2 === 1;
+      sq.className = 'sq ' + (dark ? 'dark' : 'light');
+      sq.dataset.r = r;
+      sq.dataset.c = c;
+      if (dark) sq.addEventListener('click', onSquareClick);
+
+      const p = state.board[r][c];
+      if (p) {
+        const pe = document.createElement('div');
+        pe.className = 'piece ' + p.color + (p.isKing ? ' king' : '');
+        pe.dataset.r = r;
+        pe.dataset.c = c;
+        if (state.selected && state.selected.r === r && state.selected.c === c) {
+          pe.classList.add('selected');
+        }
+        sq.appendChild(pe);
+      }
+
+      // Highlight valid destination squares
+      if (state.selected) {
+        const validToHere = state.validMoves.some(m =>
+          m.from.r === state.selected.r && m.from.c === state.selected.c &&
+          m.to.r === r && m.to.c === c
+        );
+        if (validToHere) sq.classList.add('valid');
+      }
+
+      boardEl.appendChild(sq);
+    }
+  }
+  const counts = countPieces(state.board);
+  cpuCountEl.textContent = counts.cpu;
+  playerCountEl.textContent = counts.player;
+  diffLabelEl.textContent = state.difficulty.charAt(0).toUpperCase() + state.difficulty.slice(1);
+}
+
+function pieceEl(r, c) {
+  return boardEl.querySelector(`.piece[data-r="${r}"][data-c="${c}"]`);
+}
+function squareEl(r, c) {
+  return boardEl.querySelector(`.sq[data-r="${r}"][data-c="${c}"]`);
+}
+
+/* =====================================================================
+   ANIMATION HELPERS
+   ===================================================================== */
+function setBottom(msg) { bottomBarEl.textContent = msg; }
+
+function getCurrentValidMoves() {
+  if (state.jumpInProgress) {
+    // Only the in-progress piece may continue, and only with jumps
+    const { r, c } = state.jumpInProgress;
+    return getJumpsForPiece(state.board, r, c).map(j => ({
+      ...j,
+      from: { r, c },
+    }));
+  }
+  return getAllLegalMoves(state.board, state.turn);
+}
+
+function refreshValidMoves() {
+  state.validMoves = getCurrentValidMoves();
+}
+
+/* Animate a single hop. Returns Promise that resolves after the visual move. */
+function animateHop(fromR, fromC, toR, toC, capture) {
+  return new Promise(resolve => {
+    const pe = pieceEl(fromR, fromC);
+    const srcSq = squareEl(fromR, fromC);
+    const dstSq = squareEl(toR, toC);
+    if (!pe || !srcSq || !dstSq) { resolve(); return; }
+    const srcRect = srcSq.getBoundingClientRect();
+    const dstRect = dstSq.getBoundingClientRect();
+    const dx = dstRect.left - srcRect.left;
+    const dy = dstRect.top - srcRect.top;
+
+    const dur = state.fastMode ? 20 : 150;
+    pe.style.transition = `transform ${dur}ms ease-in-out, opacity ${dur}ms ease-in-out`;
+    pe.style.zIndex = 5;
+
+    let capPe = null;
+    if (capture) {
+      capPe = pieceEl(capture.r, capture.c);
+      if (capPe) {
+        capPe.style.transition = `opacity ${dur}ms ease-in-out`;
+        // force a layout flush before setting opacity
+        // eslint-disable-next-line no-unused-expressions
+        capPe.offsetWidth;
+        capPe.classList.add('fading');
+      }
+    }
+
+    requestAnimationFrame(() => {
+      pe.style.transform = `translate(${dx}px, ${dy}px)`;
+    });
+
+    setTimeout(() => {
+      resolve();
+    }, dur + 5);
+  });
+}
+
+function animateCrown(r, c) {
+  return new Promise(resolve => {
+    const pe = pieceEl(r, c);
+    if (!pe) { resolve(); return; }
+    pe.classList.add('king');
+    pe.classList.add('crowning');
+    const dur = state.fastMode ? 60 : 600;
+    setTimeout(() => {
+      pe.classList.remove('crowning');
+      resolve();
+    }, dur);
+  });
+}
+
+/* =====================================================================
+   GAMEPLAY FLOW
+   ===================================================================== */
+
+function startGame() {
+  state.board = initialBoard();
+  state.turn = 'player';
+  state.selected = null;
+  state.jumpInProgress = null;
+  state.movesPlayed = 0;
+  state.playerCaptures = 0;
+  state.cpuCaptures = 0;
+  state.animating = false;
+  state.fastMode = false;
+  state.gameOver = false;
+  refreshValidMoves();
+  renderRecord();
+  renderBoard();
+  setBottom('YOUR TURN');
+  showScreen('game');
+  Sound.ensure();
+  Sound.yourTurn();
+}
+
+function showScreen(which) {
+  menuEl.style.display = which === 'menu' ? 'flex' : 'none';
+  thanksEl.style.display = which === 'thanks' ? 'flex' : 'none';
+  gameEl.style.display = which === 'game' ? 'flex' : 'none';
+  if (which !== 'game') endOverlayEl.classList.remove('show');
+}
+
+function onSquareClick(e) {
+  if (state.gameOver) return;
+  if (state.animating) {
+    // Click-to-accelerate
+    state.fastMode = true;
+    return;
+  }
+  if (state.turn !== 'player') return;
+
+  const r = parseInt(e.currentTarget.dataset.r, 10);
+  const c = parseInt(e.currentTarget.dataset.c, 10);
+  const piece = state.board[r][c];
+
+  // If we already have a selection, try to move there
+  if (state.selected) {
+    const mv = state.validMoves.find(m =>
+      m.from.r === state.selected.r && m.from.c === state.selected.c &&
+      m.to.r === r && m.to.c === c
+    );
+    if (mv) {
+      executePlayerHop(mv);
+      return;
+    }
+    // Otherwise, maybe selecting a different piece
+    if (piece && piece.color === 'player' && !state.jumpInProgress) {
+      const hasMove = state.validMoves.some(m => m.from.r === r && m.from.c === c);
+      if (hasMove) {
+        state.selected = { r, c };
+        renderBoard();
+        return;
+      }
+    }
+    // Click elsewhere: deselect unless we are in mid-jump
+    if (!state.jumpInProgress) {
+      state.selected = null;
+      renderBoard();
+    }
+    return;
+  }
+
+  // No current selection
+  if (piece && piece.color === 'player') {
+    const hasMove = state.validMoves.some(m => m.from.r === r && m.from.c === c);
+    if (hasMove) {
+      state.selected = { r, c };
+      renderBoard();
+    }
+  }
+}
+
+async function executePlayerHop(mv) {
+  state.animating = true;
+  state.fastMode = false;
+  const capture = mv.captures[0] || null;
+  await animateHop(mv.from.r, mv.from.c, mv.to.r, mv.to.c, capture);
+
+  // Apply to state
+  const pieceBefore = state.board[mv.from.r][mv.from.c];
+  const wasKing = pieceBefore.isKing;
+  const res = applyMove(state.board, mv);
+
+  if (capture) {
+    state.playerCaptures++;
+    Sound.capture();
+  } else {
+    Sound.move();
+  }
+  state.movesPlayed++;
+
+  renderBoard();
+
+  let promotedThisHop = res.promoted && !wasKing;
+  if (promotedThisHop) {
+    Sound.kingPromote();
+    await animateCrown(mv.to.r, mv.to.c);
+  }
+
+  // Check multi-jump continuation
+  if (capture && !promotedThisHop) {
+    const more = getJumpsForPiece(state.board, mv.to.r, mv.to.c);
+    if (more.length > 0) {
+      state.jumpInProgress = { r: mv.to.r, c: mv.to.c };
+      state.selected = { r: mv.to.r, c: mv.to.c };
+      refreshValidMoves();
+      renderBoard();
+      state.animating = false;
+      return; // Player continues
+    }
+  }
+
+  // Turn ends
+  state.jumpInProgress = null;
+  state.selected = null;
+  state.animating = false;
+
+  if (checkGameOver()) return;
+
+  state.turn = 'cpu';
+  refreshValidMoves();
+  renderBoard();
+  setBottom("CPU'S TURN");
+  setTimeout(cpuTurn, state.fastMode ? 50 : 400);
+}
+
+async function cpuTurn() {
+  if (state.gameOver) return;
+  // Pick AI move
+  const move = pickCpuMove();
+  if (!move) {
+    // CPU has no moves: player wins
+    endGame('player');
+    return;
+  }
+
+  state.animating = true;
+  state.fastMode = false;
+
+  // Execute each hop in sequence
+  let r = move.from.r, c = move.from.c;
+  for (let i = 0; i < move.hops.length; i++) {
+    const hop = move.hops[i];
+    const capture = hop.captures[0] || null;
+    await animateHop(r, c, hop.to.r, hop.to.c, capture);
+
+    const pieceBefore = state.board[r][c];
+    const wasKing = pieceBefore.isKing;
+    const mv = { from: { r, c }, to: hop.to, captures: hop.captures };
+    const res = applyMove(state.board, mv);
+
+    if (capture) {
+      state.cpuCaptures++;
+      Sound.capture();
+    } else {
+      Sound.move();
+    }
+    state.movesPlayed++;
+
+    renderBoard();
+
+    if (res.promoted && !wasKing) {
+      Sound.kingPromote();
+      await animateCrown(hop.to.r, hop.to.c);
+    }
+
+    r = hop.to.r; c = hop.to.c;
+  }
+
+  state.animating = false;
+
+  if (checkGameOver()) return;
+
+  state.turn = 'player';
+  refreshValidMoves();
+  renderBoard();
+  setBottom('YOUR TURN');
+  Sound.yourTurn();
+}
+
+function checkGameOver() {
+  const counts = countPieces(state.board);
+  if (counts.player === 0) { endGame('cpu'); return true; }
+  if (counts.cpu === 0) { endGame('player'); return true; }
+  // No legal moves for the side to move
+  const nextColor = state.turn === 'player' ? 'cpu' : 'player';
+  // After a turn ends, it's nextColor's turn. Check if they have any moves.
+  const moves = getAllLegalMoves(state.board, nextColor);
+  if (moves.length === 0) {
+    endGame(state.turn); // side that just moved wins
+    return true;
+  }
+  return false;
+}
+
+function endGame(winner) {
+  if (state.gameOver) return;
+  state.gameOver = true;
+  state.animating = false;
+  state.selected = null;
+  state.jumpInProgress = null;
+
+  if (winner === 'player') {
+    record.wins++;
+    Sound.win();
+  } else {
+    record.losses++;
+    Sound.lose();
+  }
+  saveRecord();
+  renderRecord();
+  renderBoard();
+
+  setBottom(winner === 'player' ? 'YOU WIN!' : 'CPU WINS!');
+
+  document.getElementById('endTitle').textContent = winner === 'player' ? 'You Win!' : 'CPU Wins!';
+  const diffName = state.difficulty.charAt(0).toUpperCase() + state.difficulty.slice(1);
+  document.getElementById('endStats').innerHTML =
+    `Your captures: <strong>${state.playerCaptures}</strong><br>` +
+    `CPU captures: <strong>${state.cpuCaptures}</strong><br>` +
+    `Moves played: <strong>${state.movesPlayed}</strong><br>` +
+    `Difficulty: <strong>${diffName}</strong>`;
+  document.getElementById('recordPanel').classList.remove('show');
+  document.getElementById('recWins').textContent = record.wins;
+  document.getElementById('recLosses').textContent = record.losses;
+  setTimeout(() => endOverlayEl.classList.add('show'), 600);
+}
+
+/* =====================================================================
+   UI WIRING
+   ===================================================================== */
+
+// Difficulty buttons
+document.querySelectorAll('.diff-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    state.difficulty = b.dataset.diff;
+  });
+});
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  // Sync difficulty from active button
+  const active = document.querySelector('.diff-btn.active');
+  if (active) state.difficulty = active.dataset.diff;
+  startGame();
+});
+
+document.getElementById('exitBtn').addEventListener('click', () => {
+  showScreen('thanks');
+});
+
+document.getElementById('thanksBack').addEventListener('click', () => {
+  showScreen('menu');
+});
+
+// End overlay buttons
+document.getElementById('playAgainBtn').addEventListener('click', () => {
+  endOverlayEl.classList.remove('show');
+  startGame();
+});
+document.getElementById('switchDiffBtn').addEventListener('click', () => {
+  endOverlayEl.classList.remove('show');
+  showScreen('menu');
+});
+document.getElementById('viewRecordBtn').addEventListener('click', () => {
+  const p = document.getElementById('recordPanel');
+  p.classList.toggle('show');
+});
+document.getElementById('endExitBtn').addEventListener('click', () => {
+  endOverlayEl.classList.remove('show');
+  showScreen('thanks');
+});
+
+// Volume controls
+const volBtn = document.getElementById('volBtn');
+const volPanel = document.getElementById('volPanel');
+const volSlider = document.getElementById('volSlider');
+const volPct = document.getElementById('volPct');
+const muteBtn = document.getElementById('muteBtn');
+
+volBtn.addEventListener('click', () => {
+  Sound.ensure();
+  volPanel.classList.toggle('show');
+});
+volSlider.addEventListener('input', () => {
+  const v = parseInt(volSlider.value, 10);
+  volPct.textContent = v;
+  Sound.setVolume(v / 100);
+  if (v > 0 && Sound.isMuted()) {
+    Sound.setMuted(false);
+    muteBtn.classList.remove('muted');
+    muteBtn.textContent = 'Mute';
+    volBtn.textContent = '🔊';
+  }
+});
+muteBtn.addEventListener('click', () => {
+  const newMuted = !Sound.isMuted();
+  Sound.setMuted(newMuted);
+  muteBtn.classList.toggle('muted', newMuted);
+  muteBtn.textContent = newMuted ? 'Unmute' : 'Mute';
+  volBtn.textContent = newMuted ? '🔇' : '🔊';
+});
+
+// Click anywhere outside vol panel closes it
+document.addEventListener('click', (e) => {
+  if (!volPanel.contains(e.target) && e.target !== volBtn) {
+    volPanel.classList.remove('show');
+  }
+});
+
+// Initial render
+Sound.setVolume(0.5);
+renderRecord();
+showScreen('menu');
+
+</script>
+</body>
+</html>
